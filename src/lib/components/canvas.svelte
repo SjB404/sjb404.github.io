@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
 
   // the line width and color come from the parent page, so this component only reads them.
   let { width, color }: { width: number; color: string } = $props();
@@ -12,9 +13,8 @@
   let x = 0;
   let y = 0;
 
-  // where the canvas sits on the page, used to fix touch positions.
-  let offsetX = 0;
-  let offsetY = 0;
+// real canvas size
+  const SIZE = 1024;
 
   // a saved copy of each finger that is still touching the screen.
   type TouchRecord = { identifier: number; clientX: number; clientY: number };
@@ -25,29 +25,16 @@
     return canvas ? canvas.getContext('2d') : null;
   }
 
-  // match the canvas's pixel count to its size on screen, so it stays sharp and square.
-  // the old drawing is copied over and stretched to the new size, so nothing is lost when the window changes.
-  function resizeCanvas() {
-    const el = canvas;
-    const ctx = getCtx();
-    if (!el || !ctx) return;
-
-    const cssSize = el.clientWidth; // the side length of the square, in css pixels
-    const dpr = window.devicePixelRatio || 1; // screens with high density need more pixels
-    const newSize = Math.round(cssSize * dpr);
-    if (el.width === newSize && el.height === newSize) return;
-
-    // save a copy of what is drawn right now
-    const old = document.createElement('canvas');
-    old.width = el.width;
-    old.height = el.height;
-    old.getContext('2d')?.drawImage(el, 0, 0);
-
-    // changing the width wipes the canvas, so we set it, then draw the copy back at the new size
-    el.width = newSize;
-    el.height = newSize;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // from now on, 1 unit = 1 css pixel
-    ctx.drawImage(old, 0, 0, cssSize, cssSize);
+  // turn a spot on the screen (clientX / clientY) into a spot on the 1024 x 1024 drawing.
+  // the canvas is shown at some size on screen, so we remove the canvas's own position and border, then scale up to 1024.
+  function toCanvas(clientX: number, clientY: number): { x: number; y: number } {
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    const scale = SIZE / canvas.clientWidth; // how many drawing pixels fit in one screen pixel
+    return {
+      x: (clientX - rect.left - canvas.clientLeft) * scale,
+      y: (clientY - rect.top - canvas.clientTop) * scale
+    };
   }
 
   // set up the mouse and touch listeners once the canvas exists in the page.
@@ -56,53 +43,43 @@
     const ctx = el?.getContext('2d');
     if (!el || !ctx) return;
 
-    // watch the canvas and fix its pixel size whenever the layout changes
-    const observer = new ResizeObserver(() => resizeCanvas());
-    observer.observe(el);
-    resizeCanvas();
-
     el.addEventListener('touchstart', handleStart);
     el.addEventListener('touchend', handleEnd);
     el.addEventListener('touchcancel', handleCancel);
     el.addEventListener('touchmove', handleMove);
 
-    // mouse button goes down: remember the spot and start drawing.
+    // mouse button goes down: remember the spot (on the drawing) and start drawing.
     el.addEventListener('mousedown', (e: MouseEvent) => {
-      x = e.offsetX;
-      y = e.offsetY;
+      ({ x, y } = toCanvas(e.clientX, e.clientY));
       isDrawing = true;
     });
 
     // mouse moves: if we are drawing, draw a line from the last spot to here.
     el.addEventListener('mousemove', (e: MouseEvent) => {
       if (isDrawing) {
-        drawLine(ctx, x, y, e.offsetX, e.offsetY);
-        x = e.offsetX;
-        y = e.offsetY;
+        const p = toCanvas(e.clientX, e.clientY);
+        drawLine(ctx, x, y, p.x, p.y);
+        x = p.x;
+        y = p.y;
       }
     });
 
     // mouse button comes up: draw the last piece and stop drawing.
     el.addEventListener('mouseup', (e: MouseEvent) => {
       if (isDrawing) {
-        drawLine(ctx, x, y, e.offsetX, e.offsetY);
+        const p = toCanvas(e.clientX, e.clientY);
+        drawLine(ctx, x, y, p.x, p.y);
         x = 0;
         y = 0;
         isDrawing = false;
       }
     });
-
-    // when the component is removed from the page, stop watching its size.
-    return () => observer.disconnect();
   });
 
-  // a finger touches the screen: save where it is and note the canvas position.
+  // a finger touches the screen: save where it is.
   function handleStart(evt: TouchEvent) {
     evt.preventDefault();
     const touches = evt.changedTouches;
-    const rect = canvas?.getBoundingClientRect();
-    offsetX = rect?.left ?? 0;
-    offsetY = rect?.top ?? 0;
     for (let i = 0; i < touches.length; i++) {
       ongoingTouches.push(copyTouch(touches[i]));
     }
@@ -117,14 +94,9 @@
     for (let i = 0; i < touches.length; i++) {
       const idx = ongoingTouchIndexById(touches[i].identifier);
       if (idx >= 0) {
-        ctx.beginPath();
-        ctx.moveTo(ongoingTouches[idx].clientX - offsetX, ongoingTouches[idx].clientY - offsetY);
-        ctx.lineTo(touches[i].clientX - offsetX, touches[i].clientY - offsetY);
-        ctx.lineWidth = width;
-        ctx.strokeStyle = color;
-        ctx.lineJoin = 'round';
-        ctx.closePath();
-        ctx.stroke();
+        const from = toCanvas(ongoingTouches[idx].clientX, ongoingTouches[idx].clientY);
+        const to = toCanvas(touches[i].clientX, touches[i].clientY);
+        drawLine(ctx, from.x, from.y, to.x, to.y);
         ongoingTouches.splice(idx, 1, copyTouch(touches[i])); // swap in the new touch record
       }
     }
@@ -189,15 +161,23 @@
   export function clear() {
     const ctx = getCtx();
     if (!ctx || !canvas) return;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0); // use real pixels so the whole buffer is cleared
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.restore();
+    ctx.clearRect(0, 0, SIZE, SIZE);
   }
 </script>
 
-<!-- drawing area: its width and height are measured, and the square canvas fits inside it -->
-<div class="flex h-full min-h-0 min-w-0 flex-1 items-start justify-center @container-size">
-  <!-- the canvas is the biggest square that fits the area, using the smaller of its width and height -->
-  <canvas bind:this={canvas} class="block box-border bg-white aspect-square w-[min(100cqw,100cqh)] border rounded-lg"></canvas>
+<!-- wrapper -->
+<div class="flex h-full min-w-0 flex-col gap-4">
+<!-- canvas container -->
+  <div class="flex min-h-0 min-w-0 flex-1 items-start justify-center @container-size">
+    <!-- canvas -->
+    <canvas bind:this={canvas} width={SIZE} height={SIZE} class="block box-border shrink-0 bg-white aspect-square w-[min(100cqw,100cqh)] border rounded-t-2xl rounded-b-xs"></canvas>
+  </div>
+
+  <!-- buttons -->
+  <div class="flex h-12 w-full shrink-0 gap-4">
+  <!-- clear button -->
+    <Button class="h-full flex-1 bg-clip-border text-xl rounded-xs rounded-bl-2xl" variant="destructive" onclick={clear}>Clear Area</Button>
+    <!-- send button -->
+    <Button class="h-full flex-1 text-xl rounded-xs rounded-br-2xl" variant="default">Send</Button>
+  </div>
 </div>

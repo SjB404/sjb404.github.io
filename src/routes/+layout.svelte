@@ -30,7 +30,7 @@
 		<a
 			href={resolve(link.href)}
 			aria-current={i === activeIndex ? 'page' : undefined}
-			class="relative px-1 pb-2 text-lg font-medium"
+			class="relative px-1 pb-2 font-heading text-lg font-extrabold text-foreground"
 		>
 			{link.label}
 
