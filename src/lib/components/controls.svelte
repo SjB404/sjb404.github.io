@@ -40,7 +40,7 @@
   <!-- color squares -->
   <div class="flex flex-col gap-2">
     <Label>Color</Label>
-<!-- 3 grid -->
+<!-- 3 grid columns -->
     <div class="grid grid-cols-3 gap-2">
       {#each colors as swatch (swatch.value)}
         <button
@@ -50,7 +50,7 @@
           onclick={() => (color = swatch.value)}
           class="aspect-square w-full border border-border transition-shadow {color === swatch.value
             ? 'ring-2 ring-ring ring-offset-2 ring-offset-card'
-            : 'hover:ring-2 hover:ring-ring/50'}"
+            : 'hover:ring-2 hover:ring-ring/50'} rounded-xs"
           style="background-color: {swatch.value};"
         ></button>
       {/each}

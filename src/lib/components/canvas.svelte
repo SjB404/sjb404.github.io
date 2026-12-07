@@ -166,21 +166,18 @@
 </script>
 
 <!-- wrapper -->
-<div class="flex h-full min-w-0 flex-1 flex-col gap-4">
+<div class="flex h-full min-w-0 flex-col gap-4">
 <!-- canvas container -->
   <div class="flex min-h-0 min-w-0 flex-1 items-start justify-center @container-size">
-    <!-- the canvas is the biggest square that fits the area, using the smaller of its width and height -->
-    <!-- width and height here are the drawing's real pixel size (1024). the css classes only change how big it looks on screen. -->
-    <canvas bind:this={canvas} width={SIZE} height={SIZE} class="block box-border shrink-0 bg-white aspect-square w-[min(100cqw,100cqh)] border rounded-lg"></canvas>
+    <!-- canvas -->
+    <canvas bind:this={canvas} width={SIZE} height={SIZE} class="block box-border shrink-0 bg-white aspect-square w-[min(100cqw,100cqh)] border rounded-t-2xl rounded-b-xs"></canvas>
   </div>
 
-  <!-- buttons row: the full width of the canvas and a fixed height (h-12 = 3rem). shrink-0 means nothing can squash it, and because its height is fixed
-       the drawing area above gets exactly what is left, so the buttons can never take space from the canvas. the buttons inside are h-full, so they fill the row.
-       each button has flex-1, so the two split the width evenly. if you change h-12, update the 4rem in send/+page.svelte (row height + 1rem gap). -->
+  <!-- buttons -->
   <div class="flex h-12 w-full shrink-0 gap-4">
-    <!-- clear() is the function in this file that wipes the canvas -->
-    <!-- bg-clip-border makes the red tint reach the very edge of the button. without it the button's invisible 1px border cuts the tint short, which makes the gap look 1-2px wider than gap-4. -->
-    <Button class="h-full flex-1 bg-clip-border text-base" variant="destructive" onclick={clear}>Clear Area</Button>
-    <Button class="h-full flex-1 text-base" variant="outline">Send</Button>
+  <!-- clear button -->
+    <Button class="h-full flex-1 bg-clip-border text-xl rounded-xs rounded-bl-2xl" variant="destructive" onclick={clear}>Clear Area</Button>
+    <!-- send button -->
+    <Button class="h-full flex-1 text-xl rounded-xs rounded-br-2xl" variant="default">Send</Button>
   </div>
 </div>
