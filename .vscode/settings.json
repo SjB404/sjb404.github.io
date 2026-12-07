@@ -1,5 +1,8 @@
 {
 	"files.associations": {
 		"*.css": "tailwindcss"
-	}
+	},
+	"highlight-matching-tag.highlightFromAttributes": false,
+	"editor.occurrencesHighlight": "off",
+	"editor.selectionHighlight": false
 }

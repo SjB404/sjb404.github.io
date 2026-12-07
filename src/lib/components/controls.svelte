@@ -30,17 +30,17 @@
 </script>
 
 <!-- wrapper -->
-<div class="flex height-full-vh shrink-0 flex-col gap-5 rounded-lg border bg-card p-4 text-card-foreground">
+<div class="flex height-full-vh shrink-0 flex-col gap-4 rounded-2xl border bg-card p-4 text-card-foreground">
   <!-- line width slider -->
-  <div class="flex flex-col gap-3">
+  <div class="flex flex-col gap-3 h-6">
     <Label>Line width: {width}px</Label>
     <Slider type="single" bind:value={width} min={1} max={30} step={1} />
   </div>
 
   <!-- color squares -->
-  <div class="flex flex-col gap-3">
+  <div class="flex flex-col gap-2">
     <Label>Color</Label>
-    <!-- 3 equal columns that fill the whole width, so the squares grow and shrink with the panel and line up with the slider and button -->
+<!-- 3 grid -->
     <div class="grid grid-cols-3 gap-2">
       {#each colors as swatch (swatch.value)}
         <button
@@ -48,7 +48,7 @@
           aria-label={swatch.name}
           aria-pressed={color === swatch.value}
           onclick={() => (color = swatch.value)}
-          class="aspect-square w-full rounded-md border border-border transition-shadow {color === swatch.value
+          class="aspect-square w-full border border-border transition-shadow {color === swatch.value
             ? 'ring-2 ring-ring ring-offset-2 ring-offset-card'
             : 'hover:ring-2 hover:ring-ring/50'}"
           style="background-color: {swatch.value};"
@@ -57,6 +57,4 @@
     </div>
   </div>
 
-  <!-- clear the drawing -->
-  <Button variant="outline" onclick={() => onclear?.()}>Clear Area</Button>
 </div>
