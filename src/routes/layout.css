@@ -123,6 +123,8 @@
 @layer base {
 	* {
 		@apply border-border outline-ring/50;
+		/* line height 1 (same as leading-none) for every element. the text-sm / text-lg / text-xl classes read this variable for their line height, so they follow it too. a leading-... class on an element still overrides it. */
+		--tw-leading: 1;
 	}
 	body {
 		@apply bg-background text-foreground;
@@ -137,6 +139,8 @@
 	}
 	html {
 		@apply font-sans;
+		/* the default line height for all text that has no text-... class (the browser default is 1.5) */
+		line-height: 1;
 	}
 }
 /* *{
