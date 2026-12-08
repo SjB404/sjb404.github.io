@@ -3,10 +3,10 @@ import { withSupabase } from "jsr:@supabase/server@^1";
 import { isIP } from "node:net";
 
 const COOLDOWN_SECONDS = 30;
-// the drawings table refuses anything over 50000 characters, measured in postgres' jsonb text format (see jsonbSize below)
-const MAX_DRAWING_SIZE = 50_000;
+// the drawings table refuses anything over 1100000 characters, measured in postgres' jsonb text format (see jsonbSize below)
+const MAX_DRAWING_SIZE = 1_100_000;
 // stop reading absurdly big requests before even parsing them
-const MAX_BODY_LENGTH = 100_000;
+const MAX_BODY_LENGTH = 1_200_000;
 const CANVAS_SIZE = 1024;
 const MIN_WIDTH = 1;
 const MAX_WIDTH = 30;
