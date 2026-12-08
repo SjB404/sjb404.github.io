@@ -29,3 +29,6 @@ project.inlang/cache/
 
 *storybook.log
 storybook-static
+
+# Private notes
+notes/
