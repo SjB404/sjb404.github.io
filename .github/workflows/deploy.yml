@@ -39,6 +39,10 @@ jobs:
       - name: build
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # the site's public env vars. .env is not in git, so they are written here. all three are public by design: they end up in the site's code that every visitor downloads anyway. never put a real secret (service role key, NS key, password) here.
+          SUPABASE_URL: https://lqguxhtvswbmgfxqivgf.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_PYeKL_8xEhKuDnwMwr_2oQ_Ze5XB_QP
+          SPOTIFY_CLIENT_ID: 24d567114222491c9d205487b0295df1
         run: |
           npm run build
 
