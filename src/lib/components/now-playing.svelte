@@ -1,40 +1,35 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import {
-		isConfigured,
-		isLoggedIn,
-		startLogin,
-		finishLogin,
-		logout,
-		fetchNowPlaying,
-		type Track
-	} from '#lib/spotify.js';
+	import { fetchNowPlaying, type NowPlaying } from '#lib/spotify.js';
+	import { getCached, setCached } from '#lib/memory-cache.js';
 	import { errorMessage } from '#lib/api.js';
 
-	// the track on screen. null until the first answer arrives, or when nothing is playing.
-	let track: Track | null = $state(null);
-	// true when Spotify said nothing is playing.
-	let idle = $state(false);
+	// the last answer from the spotify edge function. null until the first answer arrives.
+	let data = $state<NowPlaying | null>(null);
+	// when that answer arrived (Date.now() style), so the progress bar can keep moving between checks.
+	let receivedAt = $state(0);
+	// the current time, updated every second, to move the progress bar.
+	let now = $state(Date.now());
 	// the short message for the last failure, or '' when the last try worked.
 	let error = $state('');
-	// true when this browser has a saved login.
-	let loggedIn = $state(false);
-	// the Spotify client id is missing from the build.
-	let configured = $state(true);
 
-	// ask Spotify what is playing and show it. on a failure we keep the old track and show the message.
+	// the track, or null when nothing is playing (or nothing loaded yet).
+	const track = $derived(data?.nowPlaying ?? null);
+	// how far into the track we are: the progress Spotify gave, plus the time since then while it plays. never past the end.
+	const progress = $derived(
+		track ? Math.min(track.duration, track.progress + (track.playing ? now - receivedAt : 0)) : 0
+	);
+
+	// ask the edge function and save the answer. on a failure we keep the old answer and show the message. the answer also goes in the memory cache so switching pages does not start from "Loading...".
 	async function load() {
-		if (!isLoggedIn()) return;
 		try {
-			const next = await fetchNowPlaying();
-			track = next;
-			idle = next === null;
+			data = await fetchNowPlaying();
+			receivedAt = Date.now();
 			error = '';
+			setCached('spotify', data);
 		} catch (err) {
-			idle = false;
 			error = errorMessage(err);
 		}
-		loggedIn = isLoggedIn();
 	}
 
 	// format milliseconds as m:ss, e.g. 201000 becomes "3:21"
@@ -43,29 +38,17 @@
 		return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 	};
 
-	// when the card is on screen: if Spotify sent us back here with a code, finish the login first. then load the track, and check again every 5 seconds. the timer stops when the card goes away.
+	// once the card is on screen: show the saved answer if there is one, and load a fresh one. then check every 15 seconds (the edge function keeps its answer that long anyway), and tick the clock every second for the progress bar. both timers stop when the card goes away.
 	onMount(() => {
-		configured = isConfigured();
-		const params = new URL(window.location.href).searchParams;
-		const code = params.get('code');
-		const state = params.get('state');
-
-		(async () => {
-			if (code && state) {
-				// remove the code from the address bar so a reload does not try to use it again
-				history.replaceState({}, '', window.location.pathname);
-				try {
-					await finishLogin(code, state);
-				} catch (err) {
-					error = errorMessage(err);
-				}
-			}
-			loggedIn = isLoggedIn();
-			if (loggedIn) load();
-		})();
-
-		const timer = setInterval(load, 5_000);
-		return () => clearInterval(timer);
+		const saved = getCached<NowPlaying>('spotify');
+		if (saved) data = saved;
+		load();
+		const poll = setInterval(load, 15_000);
+		const tick = setInterval(() => (now = Date.now()), 1000);
+		return () => {
+			clearInterval(poll);
+			clearInterval(tick);
+		};
 	});
 </script>
 
@@ -74,67 +57,52 @@
 	<!-- title -->
 	<h2 class="mb-3 font-sans text-lg font-extrabold">Spotify</h2>
 
-	{#if !configured}
-		<!-- the build has no client id -->
-		<p class="text-muted-foreground">Set SPOTIFY_CLIENT_ID in .env to connect</p>
-	{:else if !loggedIn}
-		<!-- no login yet: send the user to Spotify -->
-		{#if error}
-			<p class="mb-2 text-muted-foreground"><span class="text-destructive">!</span> {error}</p>
-		{/if}
-		<button class="self-start rounded-md border px-3 py-1 hover:bg-accent" onclick={startLogin}
-			>Connect Spotify</button
-		>
-	{:else if !track && !idle}
+	{#if !data}
 		<!-- first load, or the first try failed -->
 		<p class="text-muted-foreground">
 			{#if error}<span class="text-destructive">!</span> {error}{:else}Loading...{/if}
 		</p>
-	{:else if !track}
-		<!-- nothing playing -->
-		<p class="text-muted-foreground">Nothing playing</p>
 	{:else}
 		{#if error}
-			<!-- showing the old track -->
+			<!-- showing the last answer -->
 			<p class="mb-2 text-muted-foreground">
 				<span class="text-destructive">!</span>
-				{error}, showing the last track
+				{error}, showing the last answer
 			</p>
 		{/if}
 
-		<!-- track -->
-		<div class="flex items-center gap-4">
-			{#if track.image}
-				<img src={track.image} alt={track.album} class="size-24 shrink-0 rounded-md" />
-			{/if}
-			<div class="min-w-0">
-				<p class="truncate text-xl font-extrabold">{track.title}</p>
-				<p class="truncate">{track.artists}</p>
-				<p class="truncate text-muted-foreground">{track.album}</p>
-				<p class="mt-1 text-sm text-muted-foreground">{track.playing ? 'Playing' : 'Paused'}</p>
-			</div>
-		</div>
+		{#if !track}
+			<!-- nothing playing -->
+			<p class="text-muted-foreground">Not listening to anything right now</p>
+		{:else}
+			<!-- track: the whole block opens the track on Spotify. resolve() is only for links inside this site, so the lint rule is switched off for this outside link -->
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a
+				href={track.url ?? undefined}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="flex items-center gap-4"
+			>
+				{#if track.image}
+					<img src={track.image} alt={track.album} class="size-24 shrink-0 rounded-md" />
+				{/if}
+				<div class="min-w-0">
+					<p class="truncate text-xl font-extrabold">{track.title}</p>
+					<p class="truncate">{track.artists}</p>
+					<p class="truncate text-muted-foreground">{track.album}</p>
+					<p class="mt-1 text-sm text-muted-foreground">{track.playing ? 'Playing' : 'Paused'}</p>
+				</div>
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
-		<!-- progress -->
-		<div class="mt-4 flex items-center gap-2 tabular-nums">
-			<span class="text-sm">{clock(track.progress)}</span>
-			<div class="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-				<div
-					class="h-full bg-primary"
-					style="width: {(track.progress / track.duration) * 100}%"
-				></div>
+			<!-- progress -->
+			<div class="mt-4 flex items-center gap-2 tabular-nums">
+				<span class="text-sm">{clock(progress)}</span>
+				<div class="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+					<div class="h-full bg-primary" style="width: {(progress / track.duration) * 100}%"></div>
+				</div>
+				<span class="text-sm">{clock(track.duration)}</span>
 			</div>
-			<span class="text-sm">{clock(track.duration)}</span>
-		</div>
-
-		<!-- log out -->
-		<button
-			class="mt-auto self-start pt-4 text-sm text-muted-foreground hover:underline"
-			onclick={() => {
-				logout();
-				loggedIn = false;
-				track = null;
-			}}>Disconnect</button
-		>
+		{/if}
 	{/if}
 </div>
