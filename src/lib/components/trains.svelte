@@ -5,6 +5,9 @@
 	import { errorMessage } from '#lib/api.js';
 	import { ScrollArea } from '#lib/components/ui/scroll-area/index.js';
 
+	// how many trains to show per direction. the edge function sends more, we just cut the list here so the card stays short.
+	const SHOWN = 3;
+
 	// the trains shown. null until the first answer arrives.
 	let trains: Trains | null = $state(null);
 	// true when the last try to get trains failed.
@@ -39,9 +42,6 @@
 <div
 	class="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-card p-4 text-card-foreground"
 >
-	<!-- title -->
-	<h2 class="mb-3 shrink-0 font-sans text-lg font-extrabold">Zwolle</h2>
-
 	<!-- scrolling area -->
 	<ScrollArea class="min-h-0 flex-1">
 		{#if !trains}
@@ -58,10 +58,10 @@
 				</p>
 			{/if}
 
-			<!-- departures -->
-			<h3 class="mb-2 font-sans font-extrabold">Departures</h3>
+			<!-- departures from Zwolle (going towards Lelystad) -->
+			<h3 class="mb-2 font-sans text-lg font-extrabold">Zwolle &gt; Lelystad</h3>
 			<ul class="mb-4 flex flex-col gap-1">
-				{#each trains.departures as t (t.planned + t.to)}
+				{#each trains.departures.slice(0, SHOWN) as t (t.planned + t.to)}
 					<li class="flex gap-3 {t.cancelled ? 'text-muted-foreground line-through' : ''}">
 						<span class="w-12 shrink-0 tabular-nums">{formatTime(t.planned)}</span>
 						<span class="w-10 shrink-0 text-destructive">{t.delay > 0 ? `+${t.delay}` : ''}</span>
@@ -75,10 +75,10 @@
 				{/each}
 			</ul>
 
-			<!-- arrivals -->
-			<h3 class="mb-2 font-sans font-extrabold">Arrivals</h3>
+			<!-- arrivals in Zwolle (coming from Lelystad) -->
+			<h3 class="mb-2 font-sans text-lg font-extrabold">Lelystad &gt; Zwolle</h3>
 			<ul class="flex flex-col gap-1">
-				{#each trains.arrivals as t (t.planned + t.from)}
+				{#each trains.arrivals.slice(0, SHOWN) as t (t.planned + t.from)}
 					<li class="flex gap-3 {t.cancelled ? 'text-muted-foreground line-through' : ''}">
 						<span class="w-12 shrink-0 tabular-nums">{formatTime(t.planned)}</span>
 						<span class="w-10 shrink-0 text-destructive">{t.delay > 0 ? `+${t.delay}` : ''}</span>
